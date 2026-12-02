@@ -1,0 +1,2 @@
+# libchdb is loaded with dlopen at run time; nothing links against it.
+PKG_LIBS = -ldl
