@@ -62,6 +62,9 @@ SEXP chdb_r_load(SEXP path)
        static initializers ran is not supported. */
     if (missing)
         Rf_error("the chDB engine %s has no %s; it is too old for this package", file, missing);
+    bind_symbol(handle, &api.query_arrow_n, "chdb_query_arrow_n");
+    bind_symbol(handle, &api.result_column_count, "chdb_result_column_count");
+    bind_symbol(handle, &api.result_column_type, "chdb_result_column_type");
     bind_symbol(handle, &api.version, "chdb_version");
     bind_symbol(handle, &api.set_signal_handlers_enabled, "chdb_set_signal_handlers_enabled");
     bind_symbol(handle, &api.shutdown, "chdb_shutdown");
@@ -253,6 +256,67 @@ SEXP chdb_r_query(SEXP ptr, SEXP query, SEXP format, SEXP binary)
     }
 
     SEXP value = PROTECT(R_UnwindProtect(make_output, &out, destroy_on_jump, result, cont));
+    chdb_api.destroy_query_result(result);
+    UNPROTECT(2);
+    return value;
+}
+
+typedef struct arrow_output
+{
+    chdb_result * result;
+    const char * error;
+} arrow_output;
+
+/* The ClickHouse types of the result's columns, or NULL when the engine does
+ * not report them: the Arrow types alone cannot tell a DateTime from a UInt32
+ * or an Enum8 from an Int8. An error becomes a "chdb_error" list. */
+static SEXP make_arrow_output(void * data)
+{
+    const arrow_output * out = (const arrow_output *) data;
+    if (out->error)
+    {
+        output error;
+        memset(&error, 0, sizeof error);
+        error.data = out->error;
+        error.error = 1;
+        return make_output(&error);
+    }
+
+    int count = chdb_api.result_column_count ? chdb_api.result_column_count(out->result) : 0;
+    if (count <= 0 || !chdb_api.result_column_type)
+        return R_NilValue;
+    SEXP types = PROTECT(Rf_allocVector(STRSXP, count));
+    for (int i = 0; i < count; i++)
+    {
+        const char * type = chdb_api.result_column_type(out->result, i);
+        SET_STRING_ELT(types, i, type ? Rf_mkCharCE(type, CE_UTF8) : NA_STRING);
+    }
+    UNPROTECT(1);
+    return types;
+}
+
+/* Runs the query into stream, a nanoarrow_array_stream the caller allocated,
+ * through chDB's Arrow C Data export. */
+SEXP chdb_r_query_arrow(SEXP ptr, SEXP query, SEXP stream)
+{
+    connection * c = (connection *) R_ExternalPtrAddr(ptr);
+    if (!c || !c->conn)
+        Rf_error("the chDB session is closed");
+    if (!chdb_api.query_arrow_n)
+        Rf_error("this chDB engine cannot return data frames; it is older than 26.5.0");
+    void * out_stream = R_ExternalPtrAddr(stream);
+    if (!out_stream)
+        Rf_error("invalid Arrow stream");
+
+    const char * sql = Rf_translateCharUTF8(STRING_ELT(query, 0));
+    SEXP cont = PROTECT(R_MakeUnwindCont());
+
+    chdb_result * result = chdb_api.query_arrow_n(*c->conn, sql, strlen(sql), (chdb_arrow_stream) out_stream, NULL);
+    if (!result)
+        Rf_error("chDB returned no result");
+
+    arrow_output out = {result, chdb_api.result_error(result)};
+    SEXP value = PROTECT(R_UnwindProtect(make_arrow_output, &out, destroy_on_jump, result, cont));
     chdb_api.destroy_query_result(result);
     UNPROTECT(2);
     return value;

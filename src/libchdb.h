@@ -26,6 +26,18 @@ typedef struct chdb_connection_
     void * internal_data;
 } * chdb_connection;
 
+typedef struct chdb_arrow_stream_
+{
+    void * internal_data;
+} * chdb_arrow_stream;
+
+typedef struct chdb_arrow_options
+{
+    int unsupported_as_binary;
+    int low_cardinality_as_dictionary;
+    int string_as_string;
+} chdb_arrow_options;
+
 typedef struct libchdb
 {
     chdb_connection * (*connect)(int argc, char ** argv);
@@ -37,6 +49,10 @@ typedef struct libchdb
     void (*destroy_query_result)(chdb_result * result);
 
     /* Missing from older engines; NULL then. */
+    chdb_result * (*query_arrow_n)(
+        chdb_connection conn, const char * query, size_t query_len, chdb_arrow_stream out_stream, const chdb_arrow_options * options);
+    int (*result_column_count)(chdb_result * result);
+    const char * (*result_column_type)(chdb_result * result, int col);
     const char * (*version)(void);
     void (*set_signal_handlers_enabled)(int enabled);
     chdb_state (*shutdown)(void);

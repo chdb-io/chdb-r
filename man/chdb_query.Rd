@@ -4,7 +4,12 @@
 \alias{chdb_query}
 \title{Run a query}
 \usage{
-chdb_query(query, format = "CSV", session = NULL)
+chdb_query(
+  query,
+  format = "CSV",
+  session = NULL,
+  bigint = c("numeric", "integer64")
+)
 }
 \arguments{
 \item{query}{The SQL text. It may hold several statements separated by
@@ -15,23 +20,56 @@ semicolons; the result holds the output of each in turn.}
 \item{session}{A session from \code{\link[=chdb_session]{chdb_session()}}. \code{NULL} uses the default
 session: an in-memory database that stays open until \code{\link[=chdb_close]{chdb_close()}} is
 called without arguments.}
+
+\item{bigint}{For data frames, how Int64 columns are returned: \code{"numeric"}
+(double) or \code{"integer64"} (\code{bit64::integer64}, exact for every value).}
 }
 \value{
-The result as a single string, or as a raw vector for a binary
-format (\code{"Parquet"}, \code{"Arrow"}, \code{"RowBinary"}, ...) or a result that a
-string cannot hold. A failed query signals an error of class
-\code{chdb_error}.
+A data frame for \code{format = "data.frame"}. For other formats, the
+result as a single string, or as a raw vector for a binary format
+(\code{"Parquet"}, \code{"Arrow"}, \code{"RowBinary"}, ...) or a result that a string
+cannot hold. A failed query signals an error of class \code{chdb_error}.
 }
 \description{
-Runs a ClickHouse SQL query and returns its result in an output format
-ClickHouse supports, such as \code{"CSV"}, \code{"TabSeparated"}, \code{"JSONEachRow"},
-\code{"Pretty"} or \code{"Parquet"}. See the
-\href{https://clickhouse.com/docs/interfaces/formats}{list of formats}.
+Runs a ClickHouse SQL query and returns its result as a data frame
+(\code{format = "data.frame"}) or in an output format ClickHouse supports, such
+as \code{"CSV"}, \code{"TabSeparated"}, \code{"JSONEachRow"}, \code{"Pretty"} or \code{"Parquet"}.
+See the \href{https://clickhouse.com/docs/interfaces/formats}{list of formats}.
 }
+\section{Data frames}{
+
+With \code{format = "data.frame"} (or \code{"DataFrame"}), the engine hands the
+result over as Arrow data and each column becomes an R vector:\tabular{ll}{
+   ClickHouse \tab R \cr
+   Int8, Int16, Int32, UInt8, UInt16 \tab integer \cr
+   Int64 \tab double, or \code{bit64::integer64} with \code{bigint = "integer64"} \cr
+   UInt32, UInt64, Float32, Float64, Decimal \tab double \cr
+   Bool \tab logical \cr
+   String, FixedString, LowCardinality(String), UUID \tab character \cr
+   Date, Date32 \tab Date \cr
+   DateTime, DateTime64 \tab POSIXct, in the column's time zone \cr
+   Enum8, Enum16 \tab factor, with the enum's labels as levels \cr
+   Array \tab list \cr
+   Tuple \tab data frame column \cr
+   Map \tab list of data frames with \code{key} and \code{value} columns \cr
+   IPv6, Int128 and wider \tab list of raw vectors \cr
+}
+
+
+\code{Nullable} values that are \code{NULL} become \code{NA}. Doubles hold integers exactly
+only up to 2^53. DateTime, Enum and FixedString need the column types the
+engine reports with Arrow results; an engine too old to report them returns
+DateTime columns as seconds since 1970, Enum columns as their codes and
+FixedString columns as raw vectors. Types Arrow
+cannot represent, such as JSON and Dynamic, fail the query; cast them in
+SQL, for example with \code{toString()}.
+}
+
 \examples{
 \dontrun{
 chdb_query("SELECT version()")
 chdb_query("SELECT number, number * 2 AS double FROM numbers(3)", "CSVWithNames")
+chdb_query("SELECT number, toString(number) AS s FROM numbers(3)", "data.frame")
 cat(chdb_query("SELECT * FROM system.numbers LIMIT 3", "Pretty"))
 }
 }

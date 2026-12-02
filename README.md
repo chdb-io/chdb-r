@@ -35,6 +35,9 @@ chdb_query("SELECT version()", "TSV")
 
 cat(chdb_query("SELECT number, number * 2 AS doubled FROM numbers(3)", "PrettyCompact"))
 
+# Data frames, with R column types.
+df <- chdb_query("SELECT number, toString(number) AS s, now() AS t FROM numbers(3)", "data.frame")
+
 # Any ClickHouse output format: binary ones come back as raw vectors.
 parquet <- chdb_query("SELECT * FROM numbers(10)", "Parquet")
 
@@ -64,6 +67,19 @@ starts again with the next session, but opening and closing sessions repeatedly 
 macOS it can crash the process, so keep one open while you work.
 
 A failed query signals an error of class `chdb_error`.
+
+## Data frames
+
+With `format = "data.frame"`, the engine hands the result to R as Arrow data, without serializing
+it to text, and each column becomes an R vector. Integers up to 32 bits become integers. Int64,
+UInt32, UInt64, floats and decimals become doubles. Int64 columns can be `bit64::integer64` instead,
+with `bigint = "integer64"`. Strings, FixedString and UUID become character. Date becomes `Date`,
+DateTime becomes `POSIXct` in the column's time zone, and Enum becomes a factor. Arrays become list
+columns, tuples become data frame columns, and `NULL` becomes `NA`. `?chdb_query` lists every type.
+
+DateTime, Enum and FixedString columns need the column types that the engine reports with Arrow
+results. An engine too old to report them returns DateTime as seconds since 1970, Enum as its codes
+and FixedString as raw vectors.
 
 ## Development
 
