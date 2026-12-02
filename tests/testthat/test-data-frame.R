@@ -74,6 +74,14 @@ test_that("UUID and FixedString columns become strings", {
   expect_identical(df$nfs, NA_character_)
 })
 
+test_that("IPv6 and wide integers stay raw vectors", {
+  skip_if_no_engine()
+  df <- chdb_query("SELECT toIPv6('::1') AS ip, CAST(NULL AS Nullable(IPv6)) AS missing, toInt128(5) AS i", "data.frame")
+  expect_identical(df$ip[[1]], as.raw(c(rep(0, 15), 1)))
+  expect_null(df$missing[[1]])
+  expect_identical(df$i[[1]], as.raw(c(5, rep(0, 15))))
+})
+
 test_that("nested types become list and data frame columns", {
   skip_if_no_engine()
   df <- chdb_query("SELECT [1, 2, 3] AS a, tuple(1, 'x') AS t, map('k', 7) AS m", "data.frame")

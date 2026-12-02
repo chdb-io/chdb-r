@@ -138,7 +138,7 @@ fixed_strings <- function(bytes, valid, width) {
       }
       used <- which(v != as.raw(0L))
       if (length(used)) rawToChar(v[seq_len(max(used))]) else ""
-    }, ""),
+    }, "", USE.NAMES = FALSE),
     error = function(e) NULL
   )
   if (is.null(out)) {
@@ -148,9 +148,10 @@ fixed_strings <- function(bytes, valid, width) {
   out
 }
 
+# A list column like the ones nanoarrow makes for arrays (it needs vctrs for them).
 raw_values <- function(bytes, valid, width) {
   values <- split(bytes, rep(seq_along(valid), each = width))
   values <- unname(values[as.character(seq_along(valid))])
   values[!valid] <- list(NULL)
-  values
+  vctrs::list_of(!!!values, .ptype = raw())
 }
