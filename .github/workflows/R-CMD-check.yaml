@@ -1,0 +1,125 @@
+name: R-CMD-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  R-CMD-check:
+    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {os: ubuntu-latest, r: release}
+          - {os: ubuntu-latest, r: devel}
+          - {os: ubuntu-latest, r: oldrel-1}
+          - {os: ubuntu-24.04-arm, r: release}
+          - {os: macos-15, r: release}
+          - {os: macos-15-intel, r: release}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      _R_CHECK_FORCE_SUGGESTS_: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      - name: Pick the chDB engine
+        id: engine
+        shell: bash
+        run: |
+          version=$(sed -n 's/^Config\/chdb\/engine: *//p' DESCRIPTION)
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) asset=linux-x86_64-libchdb.tar.gz ;;
+            Linux-ARM64) asset=linux-aarch64-libchdb.tar.gz ;;
+            macOS-X64) asset=macos-x86_64-libchdb.tar.gz ;;
+            macOS-ARM64) asset=macos-arm64-libchdb.tar.gz ;;
+            *) echo "no chDB engine for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "dir=$RUNNER_TEMP/libchdb" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the chDB engine
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.engine.outputs.dir }}
+          key: libchdb-${{ steps.engine.outputs.version }}-${{ steps.engine.outputs.asset }}
+
+      - name: Download the chDB engine
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.engine.outputs.version }}
+          ASSET: ${{ steps.engine.outputs.asset }}
+          DIR: ${{ steps.engine.outputs.dir }}
+        run: |
+          base="https://github.com/chdb-io/chdb-core/releases/download/v$VERSION"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$ASSET" "$base/$ASSET"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/SHA256SUMS" "$base/SHA256SUMS"
+          (cd "$RUNNER_TEMP" && grep " \*\?$ASSET\$" SHA256SUMS | shasum -a 256 -c -)
+          mkdir -p "$DIR"
+          tar -xzf "$RUNNER_TEMP/$ASSET" -C "$DIR"
+
+      - name: Point the tests at the engine
+        shell: bash
+        run: echo "CHDB_LIB_PATH=${{ steps.engine.outputs.dir }}/libchdb.so" >> "$GITHUB_ENV"
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual")'
+          build_args: 'c("--no-manual")'
+          upload-snapshots: true
+
+  install-engine:
+    # chdb_install() itself: download, checksum and load the engine without CHDB_LIB_PATH.
+    name: chdb_install() on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install the package
+        run: R CMD INSTALL .
+
+      - name: Install the engine and run a query
+        env:
+          R_USER_CACHE_DIR: ${{ runner.temp }}/r-cache
+        run: |
+          Rscript -e '
+            library(chdb)
+            stopifnot(is.null(chdb_lib_path()))
+            print(chdb_install())
+            stopifnot(identical(chdb_query("SELECT 1 + 1", "TSV"), "2\n"))
+            print(chdb_version())
+          '

@@ -1,0 +1,29 @@
+Package: chdb
+Title: In-Process 'ClickHouse' SQL Engine
+Version: 0.1.0
+Authors@R:
+    person("chDB authors", email = "auxten@clickhouse.com", role = c("aut", "cre"))
+Description: Runs 'ClickHouse' SQL inside the R process through 'chDB', an
+    embedded build of the 'ClickHouse' engine. Queries read files, object
+    storage and other databases in place, and return their results in any
+    'ClickHouse' output format. The engine library is downloaded on first use.
+License: Apache License (>= 2)
+URL: https://github.com/chdb-io/chdb-r, https://github.com/chdb-io/chdb
+BugReports: https://github.com/chdb-io/chdb-r/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    tools,
+    utils
+Suggests:
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/chdb/engine: 26.11.1
+OS_type: unix
+SystemRequirements: chDB engine library (libchdb) for Linux (x86_64,
+    aarch64) or macOS (x86_64, arm64), downloaded on first use from
+    https://github.com/chdb-io/chdb-core/releases
+Config/roxygen2/version: 8.1.2
