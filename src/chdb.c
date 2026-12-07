@@ -63,6 +63,8 @@ SEXP chdb_r_load(SEXP path)
     if (missing)
         Rf_error("the chDB engine %s has no %s; it is too old for this package", file, missing);
     bind_symbol(handle, &api.query_arrow_n, "chdb_query_arrow_n");
+    bind_symbol(handle, &api.arrow_register_table, "chdb_arrow_register_table");
+    bind_symbol(handle, &api.arrow_unregister_table, "chdb_arrow_unregister_table");
     bind_symbol(handle, &api.result_column_count, "chdb_result_column_count");
     bind_symbol(handle, &api.result_column_type, "chdb_result_column_type");
     bind_symbol(handle, &api.version, "chdb_version");
@@ -320,4 +322,38 @@ SEXP chdb_r_query_arrow(SEXP ptr, SEXP query, SEXP stream)
     chdb_api.destroy_query_result(result);
     UNPROTECT(2);
     return value;
+}
+
+/* Registers the batches, nanoarrow_arrays sharing the nanoarrow_schema, as
+ * arrowstream(name). chDB borrows them: the R code keeps them alive until it
+ * unregisters the name, and a query has finished reading them when it returns,
+ * so no destroy callback is needed. */
+SEXP chdb_r_register(SEXP ptr, SEXP name, SEXP schema, SEXP batches)
+{
+    connection * c = (connection *) R_ExternalPtrAddr(ptr);
+    if (!c || !c->conn)
+        Rf_error("the chDB session is closed");
+    if (!chdb_api.arrow_register_table)
+        Rf_error("this chDB engine cannot register data frames; it is older than 26.11.2-rc.4");
+
+    R_xlen_t n = Rf_xlength(batches);
+    chdb_arrow_array * arrays = (chdb_arrow_array *) R_alloc(n > 0 ? (size_t) n : 1, sizeof(chdb_arrow_array));
+    for (R_xlen_t i = 0; i < n; i++)
+        arrays[i] = (chdb_arrow_array) R_ExternalPtrAddr(VECTOR_ELT(batches, i));
+
+    chdb_state state = chdb_api.arrow_register_table(
+        *c->conn, Rf_translateCharUTF8(STRING_ELT(name, 0)), (chdb_arrow_schema) R_ExternalPtrAddr(schema), arrays,
+        (size_t) n, NULL, NULL);
+    return Rf_ScalarLogical(state == CHDBSuccess);
+}
+
+SEXP chdb_r_unregister(SEXP ptr, SEXP name)
+{
+    connection * c = (connection *) R_ExternalPtrAddr(ptr);
+    if (!c || !c->conn)
+        Rf_error("the chDB session is closed");
+    if (!chdb_api.arrow_unregister_table)
+        Rf_error("this chDB engine cannot register data frames; it is older than 26.11.2-rc.4");
+    chdb_api.arrow_unregister_table(*c->conn, Rf_translateCharUTF8(STRING_ELT(name, 0)));
+    return R_NilValue;
 }

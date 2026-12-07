@@ -59,6 +59,9 @@ chdb_close <- function(session = NULL) {
     }
   }
   check_session(session)
+  if (session_is_open(session)) {
+    unregister_all(session)
+  }
   .Call(C_chdb_close, session$ptr)
   if (isTRUE(session$temporary)) {
     unlink(session$path, recursive = TRUE)
@@ -92,6 +95,14 @@ check_session <- function(session) {
   if (!inherits(session, "chdb_session")) {
     stop("`session` must be a session from chdb_session()", call. = FALSE)
   }
+}
+
+session_or_default <- function(session) {
+  if (is.null(session)) {
+    return(default_session())
+  }
+  check_session(session)
+  session
 }
 
 # The in-memory session chdb_query() uses when it is given none.

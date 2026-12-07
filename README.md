@@ -81,6 +81,23 @@ DateTime, Enum and FixedString columns need the column types that the engine rep
 results. An engine too old to report them returns DateTime as seconds since 1970, Enum as its codes
 and FixedString as raw vectors.
 
+## Query data frames
+
+`chdb_register()` makes a data frame queryable as `arrowstream('name')`, without copying it into a
+table, and `chdb_unregister()` drops the name:
+
+```r
+chdb_register("cars", mtcars)
+chdb_query("SELECT cyl, avg(mpg) AS mpg FROM arrowstream('cars') GROUP BY cyl ORDER BY cyl", "data.frame")
+chdb_unregister("cars")
+```
+
+The data frame is converted to Arrow once, when it is registered, in batches of a million rows that
+queries read in parallel. A query may read it any number of times. Factors become
+`LowCardinality(String)`, Date `Date32`, POSIXct `DateTime64(6)` in its time zone and `NA` `NULL`.
+Registered names are shared by every session in the process, and closing the session a name was
+registered through unregisters it. This needs chDB 26.11.2-rc.4 or later.
+
 ## Development
 
 ```sh

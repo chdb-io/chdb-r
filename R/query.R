@@ -59,11 +59,7 @@ chdb_query <- function(query, format = "CSV", session = NULL, bigint = c("numeri
   if (identical(bigint, "integer64") && !requireNamespace("bit64", quietly = TRUE)) {
     stop("bigint = \"integer64\" needs the bit64 package", call. = FALSE)
   }
-  if (is.null(session)) {
-    session <- default_session()
-  } else {
-    check_session(session)
-  }
+  session <- session_or_default(session)
   if (tolower(format) %in% c("data.frame", "dataframe")) {
     return(query_data_frame(session, query, bigint))
   }
