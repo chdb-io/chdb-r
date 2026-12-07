@@ -70,16 +70,31 @@ A failed query signals an error of class `chdb_error`.
 
 ## Data frames
 
-With `format = "data.frame"`, the engine hands the result to R as Arrow data, without serializing
-it to text, and each column becomes an R vector. Integers up to 32 bits become integers. Int64,
-UInt32, UInt64, floats and decimals become doubles. Int64 columns can be `bit64::integer64` instead,
-with `bigint = "integer64"`. Strings, FixedString and UUID become character. Date becomes `Date`,
-DateTime becomes `POSIXct` in the column's time zone, and Enum becomes a factor. Arrays become list
-columns, tuples become data frame columns, and `NULL` becomes `NA`. `?chdb_query` lists every type.
+With `format = "data.frame"`, the engine keeps the result as ClickHouse columns, without
+serializing it, and each column is copied into an R vector. Integers up to 32 bits become integers.
+Int64, UInt32, UInt64, floats and decimals become doubles. Int64 columns can be `bit64::integer64`
+instead, with `bigint = "integer64"`. Strings, FixedString and UUID become character. Date becomes
+`Date`, DateTime becomes `POSIXct` in the column's time zone, and Enum becomes a factor. Arrays
+become list columns, tuples become data frame columns, and `NULL` becomes `NA`. Types such as JSON
+come as their text. `?chdb_query` lists every type.
 
-DateTime, Enum and FixedString columns need the column types that the engine reports with Arrow
-results. An engine too old to report them returns DateTime as seconds since 1970, Enum as its codes
-and FixedString as raw vectors.
+## Query data frames
+
+`chdb_register()` makes a data frame a table of the session, which SQL reads by name, and
+`chdb_unregister()` drops it:
+
+```r
+chdb_register("cars", mtcars)
+chdb_query("SELECT cyl, avg(mpg) AS mpg FROM cars GROUP BY cyl ORDER BY cyl", "data.frame")
+chdb_unregister("cars")
+```
+
+Nothing is copied into chDB: queries read the columns where R keeps them, on several threads, as
+often as needed. Factors become `LowCardinality(String)`, Date `Date32`, POSIXct `DateTime64(6)` in
+its time zone, and `NA` `NULL`. The table belongs to its session: other sessions do not see it, and
+closing the session drops it.
+
+Both need chDB 26.11.2-rc.5 or later, the first engine with its Host Columns interface.
 
 ## Development
 

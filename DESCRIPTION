@@ -14,10 +14,8 @@ BugReports: https://github.com/chdb-io/chdb-r/issues
 Depends:
     R (>= 4.1.0)
 Imports:
-    nanoarrow (>= 0.6.0),
     tools,
-    utils,
-    vctrs
+    utils
 Suggests:
     bit64,
     testthat (>= 3.0.0),

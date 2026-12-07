@@ -34,7 +34,7 @@ test_that("Int64 columns are doubles or, on request, integer64", {
 })
 
 test_that("DateTime columns become POSIXct in their time zone", {
-  skip_if_no_arrow_types()
+  skip_if_no_engine()
   df <- chdb_query(
     "SELECT toDateTime('2024-01-02 03:04:05', 'Asia/Shanghai') AS shanghai,
             CAST(NULL AS Nullable(DateTime('UTC'))) AS missing",
@@ -48,7 +48,7 @@ test_that("DateTime columns become POSIXct in their time zone", {
 })
 
 test_that("Enum columns become factors with the enum's labels", {
-  skip_if_no_arrow_types()
+  skip_if_no_engine()
   df <- chdb_query(
     "SELECT CAST(x AS Enum8('low' = -1, 'it''s' = 2, 'high' = 5)) AS e
      FROM (SELECT arrayJoin(['high', 'low', 'it''s']) AS x)",
@@ -68,7 +68,6 @@ test_that("UUID and FixedString columns become strings", {
   expect_identical(df$u, "6d38d288-5b13-4714-b6e4-faa59ffd49d8")
   expect_identical(df$nu, NA_character_)
 
-  skip_if_no_arrow_types()
   df <- chdb_query("SELECT 'ab'::FixedString(4) AS fs, CAST(NULL AS Nullable(FixedString(2))) AS nfs", "data.frame")
   expect_identical(df$fs, "ab")
   expect_identical(df$nfs, NA_character_)
@@ -92,7 +91,7 @@ test_that("nested types become list and data frame columns", {
   expect_identical(df$m[[1]]$value, 7L)
 })
 
-test_that("results span several Arrow batches", {
+test_that("results span several chunks", {
   skip_if_no_engine()
   df <- chdb_query(
     "SELECT number, toString(number) AS s, toUUID('6d38d288-5b13-4714-b6e4-faa59ffd49d8') AS u
@@ -127,4 +126,37 @@ test_that("a failed data frame query signals a chdb_error", {
   skip_if_no_engine()
   expect_error(chdb_query("SELEC 1", "data.frame"), "Syntax error", class = "chdb_error")
   expect_error(chdb_query("SELECT 1", "data.frame", bigint = "nope"), "should be one of")
+})
+
+test_that("other column types come as they read", {
+  skip_if_no_engine()
+  df <- chdb_query(
+    "SELECT toUInt64(18446744073709551615) AS u64, toDecimal128(-1.5, 3) AS d128, toIPv4('1.2.3.4') AS ip4,
+            CAST(NULL AS Nullable(Int64)) AS ni64, NULL AS nothing, [NULL, 'x'] AS an,
+            map('k', [1, 2], 'l', []) AS m, CAST((1, 'v'), 'Tuple(k UInt8, w String)') AS t,
+            '{\"a\":1}'::JSON AS j, uniqState(1) AS state, 'x\\0y'::FixedString(3) AS binary, 'a\\0b' AS nul",
+    "data.frame"
+  )
+  expect_identical(df$u64, 18446744073709551615)
+  expect_identical(df$d128, -1.5)
+  expect_identical(df$ip4, 16909060)
+  expect_identical(df$ni64, NA_real_)
+  expect_identical(df$nothing, NA)
+  expect_identical(df$an[[1]], c(NA, "x"))
+  expect_identical(df$m[[1]]$key, c("k", "l"))
+  expect_identical(df$m[[1]]$value, list(c(1L, 2L), integer()))
+  expect_identical(names(df$t), c("k", "w"))
+  expect_identical(df$t$w, "v")
+  # A type without a layout of its own comes as its text, and binary text as raw.
+  expect_identical(df$j, "{\"a\":1}")
+  expect_type(df$state, "list")
+  expect_identical(df$binary[[1]], as.raw(c(0x78, 0, 0x79)))
+  expect_identical(df$nul[[1]], as.raw(c(0x61, 0, 0x62)))
+})
+
+test_that("statements without a result set give an empty data frame", {
+  skip_if_no_engine()
+  df <- chdb_query("CREATE TABLE IF NOT EXISTS df_ddl (x UInt8) ENGINE = Memory", "data.frame")
+  expect_identical(dim(df), c(0L, 0L))
+  chdb_query("DROP TABLE df_ddl")
 })

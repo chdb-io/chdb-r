@@ -6,14 +6,14 @@
 #' See the [list of formats](https://clickhouse.com/docs/interfaces/formats).
 #'
 #' @section Data frames:
-#' With `format = "data.frame"` (or `"DataFrame"`), the engine hands the
-#' result over as Arrow data and each column becomes an R vector:
+#' With `format = "data.frame"` (or `"DataFrame"`), the engine keeps the result
+#' as ClickHouse columns, and each one is copied into an R vector:
 #'
 #' | ClickHouse | R |
 #' |---|---|
 #' | Int8, Int16, Int32, UInt8, UInt16 | integer |
 #' | Int64 | double, or `bit64::integer64` with `bigint = "integer64"` |
-#' | UInt32, UInt64, Float32, Float64, Decimal | double |
+#' | UInt32, UInt64, Float32, Float64, Decimal, IPv4 | double |
 #' | Bool | logical |
 #' | String, FixedString, LowCardinality(String), UUID | character |
 #' | Date, Date32 | Date |
@@ -23,14 +23,12 @@
 #' | Tuple | data frame column |
 #' | Map | list of data frames with `key` and `value` columns |
 #' | IPv6, Int128 and wider | list of raw vectors |
+#' | JSON, Dynamic, Variant and other types | character, the value's text |
 #'
 #' `Nullable` values that are `NULL` become `NA`. Doubles hold integers exactly
-#' only up to 2^53. DateTime, Enum and FixedString need the column types the
-#' engine reports with Arrow results; an engine too old to report them returns
-#' DateTime columns as seconds since 1970, Enum columns as their codes and
-#' FixedString columns as raw vectors. Types Arrow
-#' cannot represent, such as JSON and Dynamic, fail the query; cast them in
-#' SQL, for example with `toString()`.
+#' only up to 2^53. A String value with a NUL byte, or a FixedString value with
+#' one before its end, makes the column a list of raw vectors, as an R string
+#' cannot hold NUL.
 #'
 #' @param query The SQL text. It may hold several statements separated by
 #'   semicolons; the result holds the output of each in turn.
@@ -59,11 +57,7 @@ chdb_query <- function(query, format = "CSV", session = NULL, bigint = c("numeri
   if (identical(bigint, "integer64") && !requireNamespace("bit64", quietly = TRUE)) {
     stop("bigint = \"integer64\" needs the bit64 package", call. = FALSE)
   }
-  if (is.null(session)) {
-    session <- default_session()
-  } else {
-    check_session(session)
-  }
+  session <- session_or_default(session)
   if (tolower(format) %in% c("data.frame", "dataframe")) {
     return(query_data_frame(session, query, bigint))
   }
