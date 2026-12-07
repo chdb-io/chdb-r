@@ -47,8 +47,7 @@ chdb_register <- function(name, data, session = NULL, overwrite = FALSE) {
       call. = FALSE)
   }
   # chDB borrows the Arrow data: keep it alive until the name is unregistered.
-  .chdb$registered[[name]] <- list(schema = schema, batches = batches)
-  session$registered <- union(session$registered, name)
+  .chdb$registered[[name]] <- list(schema = schema, batches = batches, owner = session$ptr)
   invisible(name)
 }
 
@@ -59,7 +58,6 @@ chdb_unregister <- function(name, session = NULL) {
   session <- session_or_default(session)
   .Call(C_chdb_unregister, session$ptr, enc2utf8(name))
   .chdb$registered[[name]] <- NULL
-  session$registered <- setdiff(session$registered, name)
   invisible(NULL)
 }
 
@@ -95,11 +93,13 @@ batch_rows <- function(n, size = 1e6) {
   lapply(starts, function(start) seq.int(start, min(start + size - 1, n)))
 }
 
-# Unregisters what was registered through the session, before it closes.
+# Unregisters the names registered through the session, before it closes. A
+# name unregistered and registered again through another session is not its own.
 unregister_all <- function(session) {
-  for (name in session$registered) {
-    .Call(C_chdb_unregister, session$ptr, enc2utf8(name))
-    .chdb$registered[[name]] <- NULL
+  for (name in names(.chdb$registered)) {
+    if (identical(.chdb$registered[[name]]$owner, session$ptr)) {
+      .Call(C_chdb_unregister, session$ptr, enc2utf8(name))
+      .chdb$registered[[name]] <- NULL
+    }
   }
-  session$registered <- NULL
 }

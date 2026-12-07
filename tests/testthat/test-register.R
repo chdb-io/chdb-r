@@ -93,6 +93,24 @@ test_that("closing a session unregisters what was registered through it", {
   chdb_unregister("reg_closed")
 })
 
+test_that("closing a session leaves names registered again through another one", {
+  skip_if_no_engine()
+  chdb_close()
+  dir <- tempfile("chdb-r-test-")
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  a <- chdb_session(dir)
+  b <- chdb_session(dir)
+  chdb_register("reg_owner", data.frame(x = 1L), session = a)
+  chdb_unregister("reg_owner", session = b)
+  chdb_register("reg_owner", data.frame(x = 2L), session = b)
+  chdb_close(a)
+  expect_identical(chdb_query("SELECT x FROM arrowstream('reg_owner')", session = b), "2\n")
+  chdb_close(b)
+  b <- chdb_session(dir)
+  expect_error(chdb_query("SELECT x FROM arrowstream('reg_owner')", session = b), "not found")
+  chdb_close(b)
+})
+
 test_that("registered data outlives garbage collection of the data frame", {
   skip_if_no_engine()
   chdb_register("reg_gc", data.frame(x = seq_len(100000L), s = as.character(seq_len(100000L))))
