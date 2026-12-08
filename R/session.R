@@ -60,6 +60,8 @@ chdb_close <- function(session = NULL) {
   }
   check_session(session)
   .Call(C_chdb_close, session$ptr)
+  # Closing the connection dropped its registered tables.
+  session$tables <- list()
   if (isTRUE(session$temporary)) {
     unlink(session$path, recursive = TRUE)
   }
@@ -79,6 +81,7 @@ new_session <- function(ptr, path, temporary) {
   session$ptr <- ptr
   session$path <- path
   session$temporary <- temporary
+  session$tables <- list()
   class(session) <- "chdb_session"
   reg.finalizer(session, function(s) chdb_close(s), onexit = TRUE)
   session
@@ -86,6 +89,14 @@ new_session <- function(ptr, path, temporary) {
 
 session_is_open <- function(session) {
   .Call(C_chdb_is_open, session$ptr)
+}
+
+session_or_default <- function(session) {
+  if (is.null(session)) {
+    return(default_session())
+  }
+  check_session(session)
+  session
 }
 
 check_session <- function(session) {

@@ -1,5 +1,12 @@
 # chdb 0.1.0
 
+* `chdb_register()` makes a data frame a table of the session, which SQL reads
+  by name without copying it, and `chdb_unregister()` drops it.
+
+* Data frames go to and from the engine as plain column memory, through its
+  Host Columns interface, rather than as Arrow data: the package no longer needs
+  nanoarrow or vctrs, and types such as JSON come as their text.
+
 * `chdb_query(format = "data.frame")` returns a data frame, converting each
   column to its R type through Arrow; `bigint = "integer64"` keeps Int64
   columns exact.

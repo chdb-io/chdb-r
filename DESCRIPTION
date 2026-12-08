@@ -14,10 +14,8 @@ BugReports: https://github.com/chdb-io/chdb-r/issues
 Depends:
     R (>= 4.1.0)
 Imports:
-    nanoarrow (>= 0.6.0),
     tools,
-    utils,
-    vctrs
+    utils
 Suggests:
     bit64,
     testthat (>= 3.0.0),
@@ -25,7 +23,7 @@ Suggests:
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-Config/chdb/engine: 26.11.2-rc.4
+Config/chdb/engine: 26.11.2-rc.5
 OS_type: unix
 SystemRequirements: chDB engine library (libchdb) for Linux (x86_64,
     aarch64) or macOS (x86_64, arm64), downloaded on first use from

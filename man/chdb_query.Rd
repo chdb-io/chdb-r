@@ -38,12 +38,12 @@ See the \href{https://clickhouse.com/docs/interfaces/formats}{list of formats}.
 }
 \section{Data frames}{
 
-With \code{format = "data.frame"} (or \code{"DataFrame"}), the engine hands the
-result over as Arrow data and each column becomes an R vector:\tabular{ll}{
+With \code{format = "data.frame"} (or \code{"DataFrame"}), the engine keeps the result
+as ClickHouse columns, and each one is copied into an R vector:\tabular{ll}{
    ClickHouse \tab R \cr
    Int8, Int16, Int32, UInt8, UInt16 \tab integer \cr
    Int64 \tab double, or \code{bit64::integer64} with \code{bigint = "integer64"} \cr
-   UInt32, UInt64, Float32, Float64, Decimal \tab double \cr
+   UInt32, UInt64, Float32, Float64, Decimal, IPv4 \tab double \cr
    Bool \tab logical \cr
    String, FixedString, LowCardinality(String), UUID \tab character \cr
    Date, Date32 \tab Date \cr
@@ -53,16 +53,14 @@ result over as Arrow data and each column becomes an R vector:\tabular{ll}{
    Tuple \tab data frame column \cr
    Map \tab list of data frames with \code{key} and \code{value} columns \cr
    IPv6, Int128 and wider \tab list of raw vectors \cr
+   JSON, Dynamic, Variant and other types \tab character, the value's text \cr
 }
 
 
 \code{Nullable} values that are \code{NULL} become \code{NA}. Doubles hold integers exactly
-only up to 2^53. DateTime, Enum and FixedString need the column types the
-engine reports with Arrow results; an engine too old to report them returns
-DateTime columns as seconds since 1970, Enum columns as their codes and
-FixedString columns as raw vectors. Types Arrow
-cannot represent, such as JSON and Dynamic, fail the query; cast them in
-SQL, for example with \code{toString()}.
+only up to 2^53. A String value with a NUL byte, or a FixedString value with
+one before its end, makes the column a list of raw vectors, as an R string
+cannot hold NUL.
 }
 
 \examples{
