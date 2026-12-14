@@ -24,10 +24,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: chDB authors \email{auxten@clickhouse.com}
+\strong{Maintainer}: Xiaozhe Yu \email{xiaozhe.yu@clickhouse.com}
 
 Authors:
 \itemize{
+  \item Xiaozhe Yu \email{xiaozhe.yu@clickhouse.com}
   \item chDB authors \email{auxten@clickhouse.com}
 }
 
