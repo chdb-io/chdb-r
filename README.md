@@ -7,6 +7,14 @@ object storage and other databases in place.
 ## Install
 
 ```r
+install.packages("chdb", repos = c("https://chdb-io.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+[R-universe](https://chdb-io.r-universe.dev) builds the package from this repository. On macOS this
+installs a binary; on Linux it compiles the package's small C library, which needs a C compiler. Or
+build it from GitHub:
+
+```r
 # install.packages("remotes")
 remotes::install_github("chdb-io/chdb-r")
 ```

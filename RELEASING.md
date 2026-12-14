@@ -23,23 +23,23 @@
    ```
 
 4. Set `Version` on `main` to `X.Y.Z.9000` and start a `# chdb X.Y.Z.9000` section in `NEWS.md`.
+5. At the first release only, switch R-universe to releases (see below).
 
-## r-universe (not set up yet)
+## R-universe
 
-[r-universe](https://r-universe.dev) builds packages from GitHub and serves them as a CRAN-like
-repository, as https://duckdb.r-universe.dev does for duckdb (chdb declares `OS_type: unix`, so it gets
-no Windows build). One-time setup, which needs a chdb-io organization owner:
+https://chdb-io.r-universe.dev builds the package from GitHub and serves it as a CRAN-like
+repository, with binaries for macOS and Linux (chdb declares `OS_type: unix`, so it gets no Windows
+build). The registry is [chdb-io/chdb-io.r-universe.dev](https://github.com/chdb-io/chdb-io.r-universe.dev),
+whose `packages.json` lists the package, and the builds run in
+[r-universe/chdb-io](https://github.com/r-universe/chdb-io). The
+[r-universe GitHub app](https://github.com/apps/r-universe) is installed on the registry and on this
+repository; it asks for no organization permissions, so a repository admin can install it.
 
-1. Create the repository `chdb-io/chdb-io.r-universe.dev` with a `packages.json`:
+Until the first release, R-universe builds `main`. At the first release, set `"branch": "*release"`
+for chdb in `packages.json`, so that it builds GitHub releases only and serves the same versions as
+CRAN.
 
-   ```json
-   [{"package": "chdb", "url": "https://github.com/chdb-io/chdb-r"}]
-   ```
-
-2. Install the [r-universe GitHub app](https://github.com/apps/r-universe/installations/new) on the
-   chdb-io organization.
-
-After that, every push to `main` is built, and users install with:
+Users install with:
 
 ```r
 install.packages("chdb", repos = c("https://chdb-io.r-universe.dev", "https://cloud.r-project.org"))
@@ -58,4 +58,4 @@ When those are settled:
 
 1. `R CMD check --as-cran` locally and on R-hub, with no NOTE other than "New submission".
 2. Submit with `devtools::submit_cran()` and confirm the email CRAN sends to the maintainer in
-   `DESCRIPTION`, which should then be a person.
+   `DESCRIPTION`.
