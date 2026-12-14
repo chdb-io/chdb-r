@@ -1,5 +1,8 @@
 # chdb 0.1.0
 
+* `chdb_install()` keeps one engine in the cache: installing a version removes
+  the others, except one the session has loaded.
+
 * `chdb_register()` makes a data frame a table of the session, which SQL reads
   by name without copying it, and `chdb_unregister()` drops it.
 

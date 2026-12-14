@@ -21,3 +21,20 @@ test_that("file checksums are SHA-256", {
   writeBin(charToRaw("chdb"), file)
   expect_identical(chdb:::sha256_file(file), "ce95a4967bca9cf362b69cf20f5de32e943d2878e4469599c8d5fff0651b98b0")
 })
+
+test_that("installing an engine removes the other versions, but not a loaded one", {
+  cache <- withr::local_tempdir()
+  withr::local_envvar(R_USER_CACHE_DIR = cache)
+  root <- tools::R_user_dir("chdb", "cache")
+  for (version in c("26.11.1", "26.11.2", "26.11.2-rc.5")) {
+    dir.create(file.path(root, version), recursive = TRUE)
+    file.create(file.path(root, version, "libchdb.so"))
+  }
+  dir.create(file.path(root, "not-an-engine"))
+  # The session loaded 26.11.1; 26.11.2 is being installed.
+  loaded <- chdb:::.chdb$lib_path
+  on.exit(assign("lib_path", loaded, envir = chdb:::.chdb), add = TRUE)
+  assign("lib_path", file.path(root, "26.11.1", "libchdb.so"), envir = chdb:::.chdb)
+  chdb:::remove_other_engines("26.11.2")
+  expect_setequal(basename(list.dirs(root, recursive = FALSE)), c("26.11.1", "26.11.2", "not-an-engine"))
+})

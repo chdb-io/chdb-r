@@ -30,6 +30,9 @@ The engine is installed once per version. Functions that need it offer to run
 the environment variable \code{CHDB_INSTALL} is \code{1}. To use an engine you built or
 downloaded yourself instead, set \code{CHDB_LIB_PATH} to the library file or to
 the directory that contains it.
+
+The cache keeps one engine: installing a version removes the others, except
+an engine this R session has loaded, which goes the next time.
 }
 \examples{
 \dontrun{
