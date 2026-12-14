@@ -24,6 +24,9 @@ engine_release_url <- "https://github.com/chdb-io/chdb-core/releases/download"
 #' downloaded yourself instead, set `CHDB_LIB_PATH` to the library file or to
 #' the directory that contains it.
 #'
+#' The cache keeps one engine: installing a version removes the others, except
+#' an engine this R session has loaded, which goes the next time.
+#'
 #' @param version The chdb-core release to install. The default is the one this
 #'   version of the package is tested with.
 #' @param force Download again even if the engine is already installed.
@@ -40,6 +43,7 @@ chdb_install <- function(version = engine_version(), force = FALSE, quiet = FALS
   dir <- engine_dir(version)
   lib <- file.path(dir, "libchdb.so")
   if (file.exists(lib) && !force) {
+    remove_other_engines(version)
     return(invisible(lib))
   }
 
@@ -77,7 +81,24 @@ chdb_install <- function(version = engine_version(), force = FALSE, quiet = FALS
     unlink(dir, recursive = TRUE)
     stop("Could not install the chDB engine into ", dir, call. = FALSE)
   }
+  remove_other_engines(version)
   invisible(lib)
+}
+
+# Removes the engines of other versions from the cache, which CRAN asks a package
+# to keep small, except the one this session loaded: it stays mapped until R exits.
+remove_other_engines <- function(keep) {
+  loaded <- .chdb$lib_path
+  loaded_dir <- if (is.null(loaded)) "" else normalizePath(dirname(loaded), mustWork = FALSE)
+  for (dir in list.dirs(tools::R_user_dir("chdb", "cache"), recursive = FALSE)) {
+    if (basename(dir) == keep || normalizePath(dir, mustWork = FALSE) == loaded_dir) {
+      next
+    }
+    if (file.exists(file.path(dir, "libchdb.so"))) {
+      unlink(dir, recursive = TRUE)
+    }
+  }
+  invisible(NULL)
 }
 
 #' Find the chDB engine library
