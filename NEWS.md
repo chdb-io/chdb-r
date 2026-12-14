@@ -1,4 +1,4 @@
-# chdb 0.1.0
+# chdb 0.0.0.9000
 
 * On Linux without glibc, such as Alpine, `chdb_install()` and the first query
   stop with "chDB has no engine build for Linux (musl)" rather than download an

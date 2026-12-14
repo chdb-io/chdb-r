@@ -4,7 +4,10 @@
 
 1. If the engine changes, set `Config/chdb/engine` in `DESCRIPTION` to the chdb-core release the
    package was tested with. Use a stable release, not a release candidate.
-2. Bump `Version` in `DESCRIPTION` and add a `# chdb X.Y.Z` section to `NEWS.md`.
+2. Set `Version` in `DESCRIPTION` to `X.Y.Z`, and rename the development section of `NEWS.md` to
+   `# chdb X.Y.Z`. Between releases, `main` carries a development version, `X.Y.Z.9000`
+   (`0.0.0.9000` before the first release), so that a build of `main` is never taken for a release
+   and installing the release upgrades it.
 3. Merge to `main` with CI green, then tag the merge commit:
 
    ```sh
@@ -18,6 +21,8 @@
    ```r
    remotes::install_url("https://github.com/chdb-io/chdb-r/releases/download/vX.Y.Z/chdb_X.Y.Z.tar.gz")
    ```
+
+4. Set `Version` on `main` to `X.Y.Z.9000` and start a `# chdb X.Y.Z.9000` section in `NEWS.md`.
 
 ## r-universe (not set up yet)
 
