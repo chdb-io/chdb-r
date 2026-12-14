@@ -1,5 +1,9 @@
 # chdb 0.1.0
 
+* On Linux without glibc, such as Alpine, `chdb_install()` and the first query
+  stop with "chDB has no engine build for Linux (musl)" rather than download an
+  engine that cannot load there.
+
 * `chdb_install()` keeps one engine in the cache: installing a version removes
   the others, except one the session has loaded.
 

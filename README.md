@@ -11,7 +11,7 @@ object storage and other databases in place.
 remotes::install_github("chdb-io/chdb-r")
 ```
 
-The package works on Linux (x86_64, aarch64) and macOS (x86_64, arm64).
+The package works on Linux with glibc (x86_64, aarch64) and macOS (x86_64, arm64).
 
 The chDB engine is a separate library of about 560 MB (a 185 MB download). On first use, `chdb`
 offers to download it into the user cache directory (`tools::R_user_dir("chdb", "cache")`). To
