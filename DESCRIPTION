@@ -1,8 +1,10 @@
 Package: chdb
 Title: In-Process 'ClickHouse' SQL Engine
 Version: 0.1.0
-Authors@R:
-    person("chDB authors", email = "auxten@clickhouse.com", role = c("aut", "cre"))
+Authors@R: c(
+    person("Xiaozhe", "Yu", email = "xiaozhe.yu@clickhouse.com", role = c("aut", "cre")),
+    person("chDB authors", email = "auxten@clickhouse.com", role = "aut")
+  )
 Description: Runs 'ClickHouse' SQL inside the R process through 'chDB', an
     embedded build of the 'ClickHouse' engine. Queries read files, object
     storage and other databases in place, and return their results as data
