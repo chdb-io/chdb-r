@@ -8,6 +8,14 @@ test_that("the engine asset matches the platform", {
   expect_match(asset, "^(linux-(x86_64|aarch64)|macos-(x86_64|arm64))-libchdb\\.tar\\.gz$")
 })
 
+test_that("platforms without an engine build are refused", {
+  linux <- c(sysname = "Linux", machine = "x86_64")
+  expect_identical(chdb:::engine_asset(linux, "linux-gnu"), "linux-x86_64-libchdb.tar.gz")
+  expect_identical(chdb:::engine_asset(c(sysname = "Darwin", machine = "arm64"), "darwin23.0"), "macos-arm64-libchdb.tar.gz")
+  expect_error(chdb:::engine_asset(linux, "linux-musl"), "no engine build for Linux (musl) on x86_64", fixed = TRUE)
+  expect_error(chdb:::engine_asset(c(sysname = "FreeBSD", machine = "amd64"), "freebsd14.1"), "no engine build for FreeBSD on amd64", fixed = TRUE)
+})
+
 test_that("release checksums are read by file name", {
   sums <- withr::local_tempfile()
   writeLines(c("aaa  linux-x86_64-libchdb.tar.gz", "bbb *macos-arm64-libchdb.tar.gz"), sums)

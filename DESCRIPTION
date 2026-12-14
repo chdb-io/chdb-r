@@ -25,7 +25,7 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Config/chdb/engine: 26.11.2-rc.5
 OS_type: unix
-SystemRequirements: chDB engine library (libchdb) for Linux (x86_64,
-    aarch64) or macOS (x86_64, arm64), downloaded on first use from
+SystemRequirements: chDB engine library (libchdb) for Linux with glibc
+    (x86_64, aarch64) or macOS (x86_64, arm64), downloaded on first use from
     https://github.com/chdb-io/chdb-core/releases
 Config/roxygen2/version: 8.1.2

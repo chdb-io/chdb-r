@@ -141,9 +141,12 @@ engine_dir <- function(version) {
   file.path(tools::R_user_dir("chdb", "cache"), version)
 }
 
-engine_asset <- function() {
-  info <- Sys.info()
-  os <- switch(info[["sysname"]], Linux = "linux", Darwin = "macos", NA_character_)
+# The release asset with this platform's engine. The Linux builds need glibc:
+# `r_os` names the C library R was built for, "linux-gnu" for glibc and
+# "linux-musl" on Alpine.
+engine_asset <- function(info = Sys.info(), r_os = R.version$os) {
+  sysname <- info[["sysname"]]
+  os <- switch(sysname, Linux = "linux", Darwin = "macos", NA_character_)
   arch <- switch(info[["machine"]],
     x86_64 = ,
     amd64 = "x86_64",
@@ -151,8 +154,12 @@ engine_asset <- function() {
     arm64 = if (identical(os, "linux")) "aarch64" else "arm64",
     NA_character_
   )
+  if (identical(os, "linux") && !startsWith(r_os, "linux-gnu")) {
+    sysname <- paste0("Linux (", sub("^linux-", "", r_os), ")")
+    os <- NA_character_
+  }
   if (is.na(os) || is.na(arch)) {
-    stop("chDB has no engine build for ", info[["sysname"]], " on ", info[["machine"]], call. = FALSE)
+    stop("chDB has no engine build for ", sysname, " on ", info[["machine"]], call. = FALSE)
   }
   paste0(os, "-", arch, "-libchdb.tar.gz")
 }
@@ -202,6 +209,8 @@ engine_load <- function() {
 }
 
 install_on_demand <- function() {
+  # On a platform without an engine build, say so rather than offer to download one.
+  engine_asset()
   if (identical(Sys.getenv("CHDB_INSTALL"), "1")) {
     return(chdb_install())
   }
