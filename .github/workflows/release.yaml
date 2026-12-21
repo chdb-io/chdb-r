@@ -17,7 +17,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # A GitHub-hosted runner: the org's self-hosted runners also take ubuntu-latest jobs.
+    runs-on: ubuntu-24.04
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
