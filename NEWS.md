@@ -1,3 +1,5 @@
+# chdb 0.1.0.9000
+
 # chdb 0.1.0
 
 * Sessions on different paths can be open at the same time, each with its own
