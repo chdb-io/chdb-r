@@ -1,26 +1,27 @@
+# chdb 0.1.0.9000
+
 # chdb 0.1.0
 
-* Sessions on different paths can be open at the same time, each with its own
-  tables.
+First release, on the chDB engine of chdb-core 26.12.0.
 
-* On Linux without glibc, such as Alpine, `chdb_install()` and the first query
-  stop with "chDB has no engine build for Linux (musl)" rather than download an
-  engine that cannot load there.
+* `chdb_query()` runs ClickHouse SQL inside the R process and returns the
+  result in any ClickHouse output format. With `format = "data.frame"`, each
+  column becomes an R vector of the matching type: Int64 as double, or exact
+  with `bigint = "integer64"`; DateTime as `POSIXct` in its time zone; Enum as
+  a factor; arrays as list columns; types without an R counterpart, such as
+  JSON, as their text.
 
-* `chdb_install()` keeps one engine in the cache: installing a version removes
-  the others, except one the session has loaded.
+* `chdb_session()` opens a session whose tables and settings persist between
+  queries, in a temporary directory or on a path. Sessions on different paths
+  can be open at the same time, each with its own tables.
 
 * `chdb_register()` makes a data frame a table of the session, which SQL reads
   by name without copying it, and `chdb_unregister()` drops it.
 
-* Data frames go to and from the engine as plain column memory, through its
-  Host Columns interface, rather than as Arrow data: the package no longer needs
-  nanoarrow or vctrs, and types such as JSON come as their text.
+* `chdb_install()` downloads the engine on first use, checks it against the
+  release's SHA-256 checksums, and keeps one version in the user cache
+  directory. `CHDB_LIB_PATH` points the package at an engine of your own.
 
-* `chdb_query(format = "data.frame")` returns a data frame, converting each
-  column to its R type through Arrow; `bigint = "integer64"` keeps Int64
-  columns exact.
-
-* First version: `chdb_query()` runs ClickHouse SQL and returns the result in
-  any output format, `chdb_session()` keeps tables between queries, and
-  `chdb_install()` downloads the chDB engine on first use.
+* The engine is built for Linux with glibc (x86_64, aarch64) and macOS (x86_64,
+  arm64). Elsewhere, such as on Alpine, `chdb_install()` stops with an error
+  that names the platform.
