@@ -64,6 +64,16 @@ jobs:
               }));
             }
             const file = `chdb_${VERSION}.tar.gz`;
+            // A rerun keeps a complete asset, and replaces one an interrupted upload left behind.
+            const { data: assets } = await github.rest.repos.listReleaseAssets({ ...context.repo, release_id: release.id });
+            const existing = assets.find((a) => a.name === file);
+            if (existing && existing.state === 'uploaded') {
+              core.info(`${release.html_url} already has ${file}`);
+              return;
+            }
+            if (existing) {
+              await github.rest.repos.deleteReleaseAsset({ ...context.repo, asset_id: existing.id });
+            }
             await github.rest.repos.uploadReleaseAsset({
               ...context.repo,
               release_id: release.id,
