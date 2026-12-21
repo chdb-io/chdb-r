@@ -21,10 +21,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Explicit images, not ubuntu-latest: the org's self-hosted runners, x86_64
+        # and arm64, also take ubuntu-latest jobs.
         config:
-          - {os: ubuntu-latest, r: release}
-          - {os: ubuntu-latest, r: devel}
-          - {os: ubuntu-latest, r: oldrel-1}
+          - {os: ubuntu-24.04, r: release}
+          - {os: ubuntu-24.04, r: devel}
+          - {os: ubuntu-24.04, r: oldrel-1}
           - {os: ubuntu-24.04-arm, r: release}
           - {os: macos-15, r: release}
           - {os: macos-15-intel, r: release}
@@ -101,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@v4
 
