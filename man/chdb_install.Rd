@@ -22,7 +22,7 @@ Downloads the chDB engine library (\code{libchdb}) for this platform from the
 \href{https://github.com/chdb-io/chdb-core/releases}{chdb-core releases},
 checks it against the release's SHA-256 checksums, and unpacks it into the
 package's user cache directory (\code{\link[tools:R_user_dir]{tools::R_user_dir()}}). The download is about
-185 MB, and the unpacked library about 560 MB.
+100 to 170 MB depending on the platform, and the unpacked library 300 to 480 MB.
 }
 \details{
 The engine is installed once per version. Functions that need it offer to run

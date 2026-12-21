@@ -21,9 +21,9 @@ remotes::install_github("chdb-io/chdb-r")
 
 The package works on Linux with glibc (x86_64, aarch64) and macOS (x86_64, arm64).
 
-The chDB engine is a separate library of about 560 MB (a 185 MB download). On first use, `chdb`
-offers to download it into the user cache directory (`tools::R_user_dir("chdb", "cache")`). To
-download it up front:
+The chDB engine is a separate library of 300 to 480 MB depending on the platform (a 100 to 170 MB
+download). On first use, `chdb` offers to download it into the user cache directory
+(`tools::R_user_dir("chdb", "cache")`). To download it up front:
 
 ```r
 chdb::chdb_install()
@@ -68,11 +68,11 @@ chdb_close(session)
 
 `chdb_session()` without a path uses a temporary directory that `chdb_close()` deletes.
 
-chDB keeps one data path per process. Several sessions may share it, but a session on another
-path opens only after every session on the current one is closed, including the default session
-(`chdb_close()` with no arguments closes it). Closing the last session stops the engine. It
-starts again with the next session, but opening and closing sessions repeatedly is slow, and on
-macOS it can crash the process, so keep one open while you work.
+Sessions on different paths can be open at the same time, each with its own tables, and sessions
+on the same path share them. A path can be used by one process at a time. Closing the last session
+(`chdb_close()` with no arguments closes the default one) stops the engine. It starts again with
+the next session, but opening and closing sessions repeatedly is slow, and on macOS it can crash
+the process, so keep one open while you work.
 
 A failed query signals an error of class `chdb_error`.
 

@@ -1,4 +1,7 @@
-# chdb 0.0.0.9000
+# chdb 0.1.0
+
+* Sessions on different paths can be open at the same time, each with its own
+  tables.
 
 * On Linux without glibc, such as Alpine, `chdb_install()` and the first query
   stop with "chDB has no engine build for Linux (musl)" rather than download an
