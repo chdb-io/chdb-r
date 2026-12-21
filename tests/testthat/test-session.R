@@ -1,7 +1,5 @@
 test_that("a session keeps its tables and settings between queries", {
   skip_if_no_engine()
-  # chDB serves one data path per process: free the default in-memory one.
-  chdb_close()
   session <- chdb_session()
   on.exit(chdb_close(session))
 
@@ -16,7 +14,6 @@ test_that("a session keeps its tables and settings between queries", {
 
 test_that("closing deletes a temporary session's directory", {
   skip_if_no_engine()
-  chdb_close()
   session <- chdb_session()
   path <- session$path
   expect_true(dir.exists(path))
@@ -30,7 +27,6 @@ test_that("closing deletes a temporary session's directory", {
 
 test_that("tables in a session path persist after it closes", {
   skip_if_no_engine()
-  chdb_close()
   path <- withr::local_tempdir("chdb-r-persist-")
 
   session <- chdb_session(path)
@@ -46,7 +42,6 @@ test_that("tables in a session path persist after it closes", {
 
 test_that("two sessions on one path share its tables", {
   skip_if_no_engine()
-  chdb_close()
   path <- withr::local_tempdir("chdb-r-shared-")
   first <- chdb_session(path)
   second <- chdb_session(path)
@@ -59,12 +54,19 @@ test_that("two sessions on one path share its tables", {
   expect_identical(chdb_query("SELECT x FROM shared", session = second), "7\n")
 })
 
-test_that("a session on a second path fails while the first is open", {
+test_that("sessions on other paths, and the default one, each have their own tables", {
   skip_if_no_engine()
-  chdb_close()
-  session <- chdb_session()
-  on.exit(chdb_close(session))
-  expect_error(chdb_session(), "one data path per process")
+  first <- chdb_session()
+  second <- chdb_session()
+  on.exit({
+    chdb_close(second)
+    chdb_close(first)
+  })
+  chdb_query("CREATE TABLE own (x UInt8) ENGINE = Memory", session = first)
+  chdb_query("INSERT INTO own VALUES (1)", session = first)
+  expect_identical(chdb_query("SELECT x FROM own", session = first), "1\n")
+  expect_error(chdb_query("SELECT x FROM own", session = second), class = "chdb_error")
+  expect_error(chdb_query("SELECT x FROM own"), class = "chdb_error")
 })
 
 test_that("the default session is in memory and reopens after closing", {

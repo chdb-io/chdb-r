@@ -16,7 +16,7 @@ engine_release_url <- "https://github.com/chdb-io/chdb-core/releases/download"
 #' [chdb-core releases](https://github.com/chdb-io/chdb-core/releases),
 #' checks it against the release's SHA-256 checksums, and unpacks it into the
 #' package's user cache directory ([tools::R_user_dir()]). The download is about
-#' 185 MB, and the unpacked library about 560 MB.
+#' 100 to 170 MB depending on the platform, and the unpacked library 300 to 480 MB.
 #'
 #' The engine is installed once per version. Functions that need it offer to run
 #' `chdb_install()` in an interactive session, and run it without asking when
@@ -216,7 +216,7 @@ install_on_demand <- function() {
   }
   if (interactive()) {
     answer <- utils::askYesNo(paste0(
-      "The chDB engine is not installed. Download chDB ", engine_version(), " now (about 185 MB)?"
+      "The chDB engine is not installed. Download chDB ", engine_version(), " now (100 to 170 MB)?"
     ))
     if (isTRUE(answer)) {
       return(chdb_install())

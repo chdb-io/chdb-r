@@ -19,12 +19,11 @@ and settings. Tables created in a session with a \code{path} are stored there an
 are there again the next time a session opens the same path.
 }
 \details{
-chDB keeps one data path per process. Several sessions may share it, but a
-session on another path can only open once every session on the current
-one, including the default session \code{\link[=chdb_query]{chdb_query()}} uses, is closed. Closing
-the last session stops the engine; it starts again with the next session,
-but keep one session open while you work rather than opening and closing
-them repeatedly.
+Sessions on different paths can be open at the same time, each with its own
+tables, and sessions on the same path share them. A path can be used by one
+process at a time. Closing the last session stops the engine; it starts
+again with the next session, but keep one session open while you work
+rather than opening and closing them repeatedly.
 }
 \examples{
 \dontrun{

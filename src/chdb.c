@@ -140,9 +140,10 @@ SEXP chdb_r_connect(SEXP path)
     static char program[] = "clickhouse";
     char * argv[2] = {program, NULL};
     int argc = 1;
+    const char * dir = NULL;
     if (!Rf_isNull(path))
     {
-        const char * dir = Rf_translateChar(STRING_ELT(path, 0));
+        dir = Rf_translateChar(STRING_ELT(path, 0));
         size_t size = strlen(dir) + sizeof "--path=";
         char * arg = R_alloc(size, 1);
         snprintf(arg, size, "--path=%s", dir);
@@ -156,9 +157,9 @@ SEXP chdb_r_connect(SEXP path)
     if (!c->conn || !*c->conn)
     {
         free(c);
-        Rf_error(
-            "cannot open a chDB connection. chDB uses one data path per process: "
-            "close every session on another path, including the default one, first");
+        if (dir)
+            Rf_error("cannot open a chDB connection on %s: another process may be using it", dir);
+        Rf_error("cannot open a chDB connection");
     }
     c->next = open_connections;
     if (open_connections)
