@@ -1,10 +1,16 @@
 name: release
 
 # Pushing a vX.Y.Z tag builds the source package and attaches it to a GitHub
-# release, with the version's NEWS.md section as the notes.
+# release, with the version's NEWS.md section as the notes. Running the workflow
+# by hand does the same for an existing tag, for example one whose release failed.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The vX.Y.Z tag to release
+        required: true
 
 permissions:
   contents: write
@@ -12,8 +18,12 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -22,18 +32,42 @@ jobs:
       - name: Check that the tag matches DESCRIPTION
         run: |
           version=$(sed -n 's/^Version: *//p' DESCRIPTION)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME does not match Version: $version in DESCRIPTION"
+          if [ "v$version" != "$TAG" ]; then
+            echo "tag $TAG does not match Version: $version in DESCRIPTION"
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Build the source package
-        run: R CMD build --no-manual .
-
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          R CMD build --no-manual .
           awk -v v="$VERSION" '$0 == "# chdb " v {on = 1; next} /^# chdb / {on = 0} on' NEWS.md > notes.md
-          gh release create "$GITHUB_REF_NAME" "chdb_${VERSION}.tar.gz" --title "chdb $VERSION" --notes-file notes.md
+
+      # The runners have no gh CLI, so the release is made through the API.
+      - name: Create the release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { TAG, VERSION } = process.env;
+            let release;
+            try {
+              ({ data: release } = await github.rest.repos.getReleaseByTag({ ...context.repo, tag: TAG }));
+            } catch (e) {
+              if (e.status !== 404) throw e;
+              ({ data: release } = await github.rest.repos.createRelease({
+                ...context.repo,
+                tag_name: TAG,
+                name: `chdb ${VERSION}`,
+                body: fs.readFileSync('notes.md', 'utf8'),
+              }));
+            }
+            const file = `chdb_${VERSION}.tar.gz`;
+            await github.rest.repos.uploadReleaseAsset({
+              ...context.repo,
+              release_id: release.id,
+              name: file,
+              data: fs.readFileSync(file),
+              headers: { 'content-type': 'application/gzip', 'content-length': fs.statSync(file).size },
+            });
+            core.info(`${release.html_url} has ${file}`);

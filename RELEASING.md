@@ -15,8 +15,10 @@
    ```
 
    `.github/workflows/release.yaml` checks the tag against `DESCRIPTION`, builds `chdb_X.Y.Z.tar.gz`
-   and attaches it to a GitHub release, with the version's `NEWS.md` section as the notes. Anyone can
-   then install that version with:
+   and attaches it to a GitHub release, with the version's `NEWS.md` section as the notes. Tags
+   cannot be moved or deleted, so if that run fails, fix the workflow on `main` and run it by hand
+   for the tag (`gh workflow run release.yaml -f tag=vX.Y.Z`). Anyone can then install that version
+   with:
 
    ```r
    remotes::install_url("https://github.com/chdb-io/chdb-r/releases/download/vX.Y.Z/chdb_X.Y.Z.tar.gz")
