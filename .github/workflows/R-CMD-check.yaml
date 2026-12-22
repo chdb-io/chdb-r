@@ -110,8 +110,8 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then sha256=sha256sum; else sha256="shasum -a 256"; fi
           (cd "$RUNNER_TEMP" && grep " \*\?$ASSET\$" SHA256SUMS | $sha256 -c -)
           mkdir -p "$DIR"
-          # From stdin: tar in Git Bash takes the D: of a file name for a host name.
-          tar -xzf - -C "$DIR" < "$RUNNER_TEMP/$ASSET"
+          # No D:\ path in tar's arguments: the tar of Git Bash and Rtools misreads it.
+          (cd "$DIR" && tar -xzf - < "$RUNNER_TEMP/$ASSET")
 
       - name: Point the tests at the engine
         shell: bash
