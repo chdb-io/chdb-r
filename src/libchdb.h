@@ -6,8 +6,9 @@
 
 /*
  * The parts of chDB's C ABI (chdb.h in chdb-core) this package calls. The
- * engine library is loaded at run time with dlopen, so the entry points are
- * function pointers filled by libchdb_load() rather than declarations.
+ * engine library is loaded at run time with dlopen, or LoadLibraryExW on
+ * Windows, so the entry points are function pointers filled by libchdb_load()
+ * rather than declarations.
  */
 
 typedef enum chdb_state
