@@ -1,5 +1,8 @@
 # chdb 0.1.0.9000
 
+* The package works on Windows (x86_64): Windows 10 1607, Windows Server 2016
+  or later, on a CPU with AVX2.
+
 # chdb 0.1.0
 
 First release, on the chDB engine of chdb-core 26.12.0.
