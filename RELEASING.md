@@ -3,7 +3,7 @@
 ## A release
 
 1. If the engine changes, set `Config/chdb/engine` in `DESCRIPTION` to the chdb-core release the
-   package was tested with. Use a stable release, not a release candidate.
+   package was tested with, a stable release or a release candidate.
 2. Set `Version` in `DESCRIPTION` to `X.Y.Z`, and rename the development section of `NEWS.md` to
    `# chdb X.Y.Z`. Between releases, `main` carries a development version, `X.Y.Z.9000`
    (`0.0.0.9000` before the first release), so that a build of `main` is never taken for a release
