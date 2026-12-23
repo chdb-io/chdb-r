@@ -11,8 +11,8 @@ The path, or \code{NULL} if no engine is installed.
 }
 \description{
 Returns the engine library the package loads: the one \code{CHDB_LIB_PATH} names
-(a file, or a directory that contains \code{libchdb.so}), else the one
-\code{\link[=chdb_install]{chdb_install()}} put in the user cache.
+(a file, or a directory that contains \code{libchdb.so}, \code{libchdb.dll} on Windows),
+else the one \code{\link[=chdb_install]{chdb_install()}} put in the user cache.
 }
 \examples{
 chdb_lib_path()

@@ -30,6 +30,10 @@ jobs:
           - {os: ubuntu-24.04-arm, r: release}
           - {os: macos-15, r: release}
           - {os: macos-15-intel, r: release}
+          - {os: windows-2025, r: release}
+          - {os: windows-2025, r: devel}
+          # The last R without tools::sha256sum(): chdb_install() uses certutil.
+          - {os: windows-2025, r: '4.4'}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -51,12 +55,13 @@ jobs:
         id: engine
         shell: bash
         run: |
-          version=$(sed -n 's/^Config\/chdb\/engine: *//p' DESCRIPTION)
+          version=$(sed -n 's/^Config\/chdb\/engine: *//p' DESCRIPTION | tr -d '\r')
           case "$RUNNER_OS-$RUNNER_ARCH" in
             Linux-X64) asset=linux-x86_64-libchdb.tar.gz ;;
             Linux-ARM64) asset=linux-aarch64-libchdb.tar.gz ;;
             macOS-X64) asset=macos-x86_64-libchdb.tar.gz ;;
             macOS-ARM64) asset=macos-arm64-libchdb.tar.gz ;;
+            Windows-X64) asset=windows-x86_64-libchdb.tar.gz ;;
             *) echo "no chDB engine for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -81,13 +86,15 @@ jobs:
           base="https://github.com/chdb-io/chdb-core/releases/download/v$VERSION"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/$ASSET" "$base/$ASSET"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/SHA256SUMS" "$base/SHA256SUMS"
-          (cd "$RUNNER_TEMP" && grep " \*\?$ASSET\$" SHA256SUMS | shasum -a 256 -c -)
+          if [ "$RUNNER_OS" = Windows ]; then sha256=sha256sum; else sha256="shasum -a 256"; fi
+          (cd "$RUNNER_TEMP" && grep " \*\?$ASSET\$" SHA256SUMS | $sha256 -c -)
           mkdir -p "$DIR"
-          tar -xzf "$RUNNER_TEMP/$ASSET" -C "$DIR"
+          # No D:\ path in tar's arguments: the tar of Git Bash and Rtools misreads it.
+          (cd "$DIR" && tar -xzf - < "$RUNNER_TEMP/$ASSET")
 
       - name: Point the tests at the engine
         shell: bash
-        run: echo "CHDB_LIB_PATH=${{ steps.engine.outputs.dir }}/libchdb.so" >> "$GITHUB_ENV"
+        run: echo "CHDB_LIB_PATH=${{ steps.engine.outputs.dir }}" >> "$GITHUB_ENV"
 
       - uses: r-lib/actions/check-r-package@v2
         with:
@@ -103,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-15, windows-2025]
     steps:
       - uses: actions/checkout@v4
 
@@ -116,16 +123,16 @@ jobs:
           dependencies: '"hard"'
 
       - name: Install the package
+        shell: bash
         run: R CMD INSTALL .
 
       - name: Install the engine and run a query
         env:
           R_USER_CACHE_DIR: ${{ runner.temp }}/r-cache
+        shell: Rscript {0}
         run: |
-          Rscript -e '
-            library(chdb)
-            stopifnot(is.null(chdb_lib_path()))
-            print(chdb_install())
-            stopifnot(identical(chdb_query("SELECT 1 + 1", "TSV"), "2\n"))
-            print(chdb_version())
-          '
+          library(chdb)
+          stopifnot(is.null(chdb_lib_path()))
+          print(chdb_install())
+          stopifnot(identical(chdb_query("SELECT 1 + 1", "TSV"), "2\n"))
+          print(chdb_version())

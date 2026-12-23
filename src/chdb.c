@@ -1,7 +1,15 @@
+#ifdef _WIN32
+/* Before R's headers, which replace the TRUE and FALSE macros of windows.h. */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
 #include <R.h>
 #include <Rinternals.h>
 
-#include <dlfcn.h>
+#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,9 +34,56 @@ typedef struct connection
 
 static connection * open_connections = NULL;
 
+#ifdef _WIN32
+
+/* chDB takes paths in UTF-8 on Windows, which R's native encoding need not be. */
+#define translate_path Rf_translateCharUTF8
+
+static void * open_library(SEXP path)
+{
+    const char * file = Rf_translateCharUTF8(path);
+    int size = MultiByteToWideChar(CP_UTF8, 0, file, -1, NULL, 0);
+    wchar_t * wide = (wchar_t *) R_alloc((size_t) size, sizeof(wchar_t));
+    MultiByteToWideChar(CP_UTF8, 0, file, -1, wide, size);
+
+    HMODULE handle = LoadLibraryExW(wide, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if (!handle)
+    {
+        DWORD code = GetLastError();
+        char message[512];
+        DWORD length = FormatMessageA(
+            FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, code, 0, message, sizeof message, NULL);
+        /* System messages end with a line break. */
+        while (length > 0 && isspace((unsigned char) message[length - 1]))
+            length--;
+        message[length] = '\0';
+        Rf_error("cannot load the chDB engine %s: %s (error %lu)", Rf_translateChar(path), message, (unsigned long) code);
+    }
+    return handle;
+}
+
+#else
+
+#define translate_path Rf_translateChar
+
+static void * open_library(SEXP path)
+{
+    const char * file = R_ExpandFileName(Rf_translateChar(path));
+    void * handle = dlopen(file, RTLD_NOW | RTLD_LOCAL);
+    if (!handle)
+        Rf_error("cannot load the chDB engine %s: %s", file, dlerror());
+    return handle;
+}
+
+#endif
+
 static int bind_symbol(void * handle, void * slot, const char * name)
 {
+#ifdef _WIN32
+    FARPROC symbol = GetProcAddress((HMODULE) handle, name);
+#else
     void * symbol = dlsym(handle, name);
+#endif
     /* Function and object pointers share size and representation on every
        platform chDB ships for; copying the bits avoids an ISO C cast. */
     memcpy(slot, &symbol, sizeof symbol);
@@ -40,10 +95,7 @@ SEXP chdb_r_load(SEXP path)
     if (engine)
         return R_NilValue;
 
-    const char * file = R_ExpandFileName(Rf_translateChar(STRING_ELT(path, 0)));
-    void * handle = dlopen(file, RTLD_NOW | RTLD_LOCAL);
-    if (!handle)
-        Rf_error("cannot load the chDB engine %s: %s", file, dlerror());
+    void * handle = open_library(STRING_ELT(path, 0));
 
     libchdb api;
     memset(&api, 0, sizeof api);
@@ -62,7 +114,7 @@ SEXP chdb_r_load(SEXP path)
     /* The library stays loaded either way: unloading the engine after its
        static initializers ran is not supported. */
     if (missing)
-        Rf_error("the chDB engine %s has no %s; it is too old for this package", file, missing);
+        Rf_error("the chDB engine %s has no %s; it is too old for this package", Rf_translateChar(STRING_ELT(path, 0)), missing);
     bind_symbol(handle, &api.result_column_count, "chdb_result_column_count");
     bind_symbol(handle, &api.result_column_name, "chdb_result_column_name");
     bind_symbol(handle, &api.result_column_type, "chdb_result_column_type");
@@ -143,7 +195,7 @@ SEXP chdb_r_connect(SEXP path)
     const char * dir = NULL;
     if (!Rf_isNull(path))
     {
-        dir = Rf_translateChar(STRING_ELT(path, 0));
+        dir = translate_path(STRING_ELT(path, 0));
         size_t size = strlen(dir) + sizeof "--path=";
         char * arg = R_alloc(size, 1);
         snprintf(arg, size, "--path=%s", dir);
@@ -158,7 +210,7 @@ SEXP chdb_r_connect(SEXP path)
     {
         free(c);
         if (dir)
-            Rf_error("cannot open a chDB connection on %s: another process may be using it", dir);
+            Rf_error("cannot open a chDB connection on %s: another process may be using it", Rf_translateChar(STRING_ELT(path, 0)));
         Rf_error("cannot open a chDB connection");
     }
     c->next = open_connections;

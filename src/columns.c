@@ -387,7 +387,7 @@ static SEXP convert_struct(const segment * segments, size_t count, int bigint, R
         SET_VECTOR_ELT(out, (R_xlen_t) f, convert(children, count, child_type, bigint));
         const char * name = chdb_api.column_child_name(segments[0].column, f);
         char position[32];
-        snprintf(position, sizeof position, "%zu", f + 1);
+        snprintf(position, sizeof position, "%u", (unsigned) (f + 1));
         SET_STRING_ELT(names, (R_xlen_t) f, Rf_mkCharCE(name ? name : position, CE_UTF8));
     }
     set_data_frame(out, names, rows);

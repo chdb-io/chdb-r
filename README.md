@@ -10,16 +10,18 @@ object storage and other databases in place.
 install.packages("chdb", repos = c("https://chdb-io.r-universe.dev", "https://cloud.r-project.org"))
 ```
 
-[R-universe](https://chdb-io.r-universe.dev) builds the package from this repository. On macOS this
-installs a binary; on Linux it compiles the package's small C library, which needs a C compiler. Or
-build it from GitHub:
+[R-universe](https://chdb-io.r-universe.dev) builds the package from this repository. On macOS and
+Windows this installs a binary; on Linux it compiles the package's small C library, which needs a C
+compiler. Or build it from GitHub, which needs
+[Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows:
 
 ```r
 # install.packages("remotes")
 remotes::install_github("chdb-io/chdb-r")
 ```
 
-The package works on Linux with glibc (x86_64, aarch64) and macOS (x86_64, arm64).
+The package works on Linux with glibc (x86_64, aarch64), macOS (x86_64, arm64) and Windows (x86_64:
+Windows 10 1607, Windows Server 2016 or later, on a CPU with AVX2).
 
 The chDB engine is a separate library of 300 to 480 MB depending on the platform (a 100 to 170 MB
 download). On first use, `chdb` offers to download it into the user cache directory
@@ -29,9 +31,9 @@ download). On first use, `chdb` offers to download it into the user cache direct
 chdb::chdb_install()
 ```
 
-To use an engine you built or downloaded yourself, set `CHDB_LIB_PATH` to `libchdb.so`, or to the
-directory that contains it, before the first query. Set `CHDB_INSTALL=1` to download without
-asking, for example in scripts and CI.
+To use an engine you built or downloaded yourself, set `CHDB_LIB_PATH` to `libchdb.so`
+(`libchdb.dll` on Windows), or to the directory that contains it, before the first query. Set
+`CHDB_INSTALL=1` to download without asking, for example in scripts and CI.
 
 ## Use
 
@@ -52,6 +54,9 @@ parquet <- chdb_query("SELECT * FROM numbers(10)", "Parquet")
 # Query files in place.
 chdb_query("SELECT count() FROM file('data.parquet')")
 ```
+
+In SQL a backslash starts an escape sequence, so write Windows paths with slashes:
+`file('C:/data/data.parquet')`.
 
 `chdb_query()` without a session uses a default in-memory database. A session keeps its tables
 between queries. With a path, they are stored there and are there again the next time a

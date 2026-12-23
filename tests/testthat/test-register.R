@@ -118,6 +118,8 @@ test_that("a registered table belongs to its session", {
   chdb_close(a)
   expect_identical(chdb_query("SELECT sum(x) FROM reg_mine", session = b), "10\n")
   chdb_close(b)
+  unlink(dir, recursive = TRUE)
+  expect_false(dir.exists(dir))
 })
 
 test_that("dropping a registered table in SQL is fine", {

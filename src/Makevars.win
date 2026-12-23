@@ -1,0 +1,1 @@
+# libchdb.dll is loaded with LoadLibraryExW at run time; nothing links against it.

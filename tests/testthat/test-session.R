@@ -36,8 +36,26 @@ test_that("tables in a session path persist after it closes", {
   expect_true(dir.exists(path))
 
   session <- chdb_session(path)
-  on.exit(chdb_close(session))
+  # Before withr deletes the directory: Windows does not delete open files.
+  on.exit(chdb_close(session), add = TRUE, after = FALSE)
   expect_identical(chdb_query("SELECT sum(x) FROM kept", session = session), "4950\n")
+  chdb_close(session)
+  unlink(path, recursive = TRUE)
+  expect_false(dir.exists(path))
+})
+
+test_that("a session path can have non-ASCII characters", {
+  skip_if_no_engine()
+  skip_if_not(l10n_info()[["UTF-8"]], "not a UTF-8 locale")
+  path <- file.path(withr::local_tempdir("chdb-r-utf8-"), "donn\u00e9es \u6570\u636e")
+
+  session <- chdb_session(path)
+  on.exit(chdb_close(session), add = TRUE, after = FALSE)
+  chdb_query("CREATE TABLE named (x UInt8) ENGINE = MergeTree ORDER BY x", session = session)
+  chdb_query("INSERT INTO named VALUES (7)", session = session)
+  expect_identical(chdb_query("SELECT x FROM named", session = session), "7\n")
+  # The engine wrote there, not to a directory with a misread name.
+  expect_true(file.exists(file.path(path, "metadata")))
 })
 
 test_that("two sessions on one path share its tables", {
@@ -48,7 +66,7 @@ test_that("two sessions on one path share its tables", {
   on.exit({
     chdb_close(second)
     chdb_close(first)
-  })
+  }, add = TRUE, after = FALSE)
   chdb_query("CREATE TABLE shared (x UInt8) ENGINE = Memory", session = first)
   chdb_query("INSERT INTO shared VALUES (7)", session = first)
   expect_identical(chdb_query("SELECT x FROM shared", session = second), "7\n")
@@ -67,6 +85,13 @@ test_that("sessions on other paths, and the default one, each have their own tab
   expect_identical(chdb_query("SELECT x FROM own", session = first), "1\n")
   expect_error(chdb_query("SELECT x FROM own", session = second), class = "chdb_error")
   expect_error(chdb_query("SELECT x FROM own"), class = "chdb_error")
+
+  # Closing one deletes its files while the engine runs on for the others.
+  chdb_query("CREATE TABLE stored (x UInt8) ENGINE = MergeTree ORDER BY x", session = first)
+  chdb_query("INSERT INTO stored VALUES (1)", session = first)
+  chdb_close(first)
+  expect_false(dir.exists(first$path))
+  expect_identical(chdb_query("SELECT 1", session = second), "1\n")
 })
 
 test_that("the default session is in memory and reopens after closing", {
